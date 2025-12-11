@@ -1,0 +1,156 @@
+@using System.Net
+@using Core;
+@page "/"
+@page "/search"
+@inject HttpClient Http
+
+<div class="container mt-5">
+    <!-- Search Header -->
+    <div class="row justify-content-center mb-4">
+        <div class="col-md-8 text-center">
+            <h1 class="display-4 mb-3"><span class="text-primary">S</span>earch<span class="text-danger">E</span>ngine</h1>
+        </div>
+    </div>
+
+    <!-- Search Bar Area -->
+    <div class="row justify-content-center">
+        <div class="col-md-10">
+            <div class="card shadow-sm p-4 bg-light">
+                <div class="input-group input-group-lg">
+                    <input type="text" 
+                           class="form-control" 
+                           @bind="query" 
+                           @onkeyup="HandleKeyUp" 
+                           placeholder="What are you looking for?" 
+                           aria-label="Search query">
+                    
+                    <input type="number" 
+                           class="form-control" 
+                           style="max-width: 100px;" 
+                           @bind="maxAmount" 
+                           min="1" 
+                           max="100" 
+                           title="Max results">
+                    
+                    <button class="btn btn-primary" type="button" @onclick="OnClickSearch">
+                        <i class="bi bi-search"></i> Search
+                    </button>
+                </div>
+                <div class="form-text mt-2 text-muted text-center">
+                    Press Enter to search. Adjust the number to limit results.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Indicator -->
+    @if (isLoading)
+    {
+        <div class="row justify-content-center mt-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+
+    <!-- Results Area -->
+    @if (result != null && !isLoading)
+    {
+        <div class="row justify-content-center mt-4">
+            <div class="col-md-10">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted">
+                        Found @result.Hits results in @result.TimeUsed.TotalMilliseconds ms
+                    </span>
+                    <span class="badge bg-secondary" title="Processed by this API instance">
+                        Backend: @result.Host
+                    </span>
+                </div>
+
+                @if (result.Ignored.Count > 0)
+                {
+                    <div class="alert alert-warning py-2">
+                        <small>Ignored words: @string.Join(", ", result.Ignored)</small>
+                    </div>
+                }
+
+                <div class="list-group list-group-flush">
+                    @foreach (var dh in result.DocumentHits)
+                    {
+                        <div class="list-group-item py-3 border-bottom-0">
+                            <div class="mb-1">
+                                <a href="#" class="text-decoration-none" @onclick:preventDefault>
+                                    <h5 class="text-primary mb-0">Document #@dh.Document.mId</h5>
+                                </a>
+                                <small class="text-success">@dh.Document.mUrl</small>
+                            </div>
+                            <p class="mb-1 text-muted" style="font-family: serif; font-size: 1.1rem;">
+                                @((MarkupString)HighlightSnippet(dh.Document.mSnippet, query))
+                            </p>
+                            <small class="text-muted">Matches: @dh.NoOfHits words found.</small>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string query = "";
+    private int maxAmount = 10;
+    private bool isLoading = false;
+    private ISearchLogic mLogic;
+    private SearchResult? result;
+
+    protected override void OnInitialized()
+    {
+        mLogic = new SearchProxy(Http);
+    }
+
+    private async Task OnClickSearch()
+    {
+        if (string.IsNullOrWhiteSpace(query)) return;
+
+        isLoading = true;
+        result = null; // Clear previous results
+        StateHasChanged();
+
+        try 
+        {
+            result = await mLogic.Search(query.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries), maxAmount);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally 
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await OnClickSearch();
+        }
+    }
+
+    // Simple helper to highlight search terms in the snippet (Optional polish)
+    private string HighlightSnippet(string snippet, string query)
+    {
+        if (string.IsNullOrEmpty(snippet)) return "";
+        
+        var terms = query.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+        string processed = snippet;
+
+        // Note: This is a simple replace, not case-insensitive or robust HTML safe, but fine for a demo.
+        foreach (var term in terms)
+        {
+             processed = processed.Replace(term, $"<mark>{term}</mark>", StringComparison.OrdinalIgnoreCase);
+        }
+        return processed + "...";
+    }
+}

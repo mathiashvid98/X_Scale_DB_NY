@@ -1,0 +1,43 @@
+# Bitnami PostgreSQL with replication (1 primary, 2 replicas)
+# Docs: https://artifacthub.io/packages/helm/bitnami/postgresql
+
+global:
+  postgresql:
+    auth:
+      username: mathiashvid
+      password: "1234"
+      database: search
+      postgresPassword: "1234"
+
+architecture: replication
+
+primary:
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+readReplicas:
+  replicaCount: 2
+  persistence:
+    enabled: true
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+service:
+  type: ClusterIP
+
+metrics:
+  enabled: false
