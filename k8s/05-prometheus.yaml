@@ -22,6 +22,10 @@ data:
           - source_labels: [__meta_kubernetes_pod_container_port_number]
             action: keep
             regex: 8080
+
+      - job_name: 'postgres'
+        static_configs:
+          - targets: ['postgres-exporter:9187']
 ---
 apiVersion: apps/v1
 kind: Deployment
